@@ -224,164 +224,6 @@
 
 
 
-
-
-## C++的内存分布
-
-<img src="./assets/image-20260315191316958.png" alt="image-20260315191316958" style="zoom:33%;" />
-
-C++的内存分为三个模块：
-
-> [!IMPORTANT]
->
-> `代码段`和`静态数据区的段名`都是以`.`为前缀，这是因为它们是在编译链接阶段就已确定的可执行文件中的具名段。该命名约定起源自汇编器，用于标记这些由构建工具链管理的特殊名称
-
-- **代码段**`.text`（也称为`文本段`）
-
-- **静态数据区**`Static`：进一步细分为：
-
-  - **只读数据段**`.rodata`：存放**已初始化**的**只读常量**
-
-    ```c++
-    const int a = 10;
-    ```
-
-    或
-
-    ```c++
-    const char* s = "hello";	// 可以修改s要指的方向，但是不能修改指针指向的内容
-    s = "world";   // √ 合法
-    s[0] = 'H';    // × 不合法
-    ```
-
-  - **数据段**`.data`：存放**已初始化**的**非零变量**
-
-    ```c++
-    int a = 5;
-    static int b = 10;	// 注意：b是一个静态变量而不是常量
-    ```
-
-  - **BSS段**`.bss`：为所有**未初始化**或**值为零**的**变量**预留空间
-
-    <span style="color:red;">注意：BSS段不存数据，只记录大小。</span>也就是说在对于一个大数组如 **int big_array[100000000];** bss段只会存放该数据占用多少空间（4Byte*100000000）
-
-    BSS会放入：
-
-    未初始化的全局变量**（程序启动时系统会自动初始化为0）**:
-
-    **（注意：未初始化的局部变量 是放在`栈`区的）**
-    
-    ```c++
-    int a;
-    int b;
-    ```
-
-    初始化为 0 的变量：
-    
-    ```c++
-    int a = 0;
-    static int b = 0;
-    ```
-
-    未初始化的（**全局**or**局部**）静态变量：
-    
-    ```c++
-    static int b;	// 未初始化的全局静态变量
-    
-    void func() {
-        static int y;	// 未初始化的局部静态变量
-    }
-    ```
-
-- **动态数据区**`Dynamic`：
-
-  - **栈**`stack`：
-
-    **栈变量**的特点：
-
-    - **编译器自动管理**
-
-      ```c++
-      // 函数调用 → 分配变量a的内存
-      // 函数结束 → 自动释放变量a的内存
-      void func() {
-          int a = 10;   // 变量a在栈上
-      }
-      ```
-
-    - **生命周期**：栈变量离开函数后就不存在了
-
-      ```c++
-      void func() {	// 函数调用 → 创建栈变量a
-          int a = 10;	
-      }				// 函数结束 → 销毁栈变量a
-      ```
-
-    - **空间大小**：较小（几 MB）。那么这就引出了`栈溢出`
-
-      ```c++
-      int big[10000000];   // 栈 → 可能栈溢出
-      ```
-
-    - **分配速度非常快**。因为每个线程都有一个**栈指针**，专门用于管理栈。对栈中的变量进行操作时只需要移动**栈指针**
-
-  - **堆**`heap`：
-
-    **堆变量**的特点：
-
-    - **程序员手动申请和释放。**如果不释放就会造成`内存泄漏`
-
-      在C和C++的体现在：
-
-      C：
-
-      ```c
-      int* p = malloc(sizeof(int));	// 在堆上申请内存
-      free(p);						// 手动释放
-      ```
-
-      C++：
-
-      ```c++
-      int* p = new int(10);  // 在堆上申请内存
-      delete p;              // 手动释放
-      ```
-
-    - **生命周期**：程序员调用`new`手动创建，调用`delete`释放。否则即使函数结束也不会自动销毁。
-
-    - **空间大小**：较大（接近系统内存），**所以堆不会像栈那样发生`溢出`**
-
-      ```c++
-      int* p = new int[10000000];  // 堆 → 可以，不会发生溢出
-      ```
-
-    - **分配速度慢**。因为变量在堆中是分块存储（`操作系统`），每当我们要在堆上创建一个变量，如
-
-      ```c++
-      int* a = new int(10);
-      ```
-
-      系统需要：
-
-      1. 找到一块足够大的空闲内存
-      2. 可能拆分内存块
-      3. 更新内存管理表
-      4. 处理碎片问题
-
-> [!NOTE]
->
-> 注意：对于类的成员变量，内存分布遵循一个基本规则：<span style="color:red">成员变量跟着对象走</span>
->
-> - 如果我们new了一个对象，new 出来的对象在`堆`上，那么其成员变量也在`堆`
-> - 如果我们在`栈`上创建了一个对象，那么其成员变量也在`栈`
->
-> 特例：
->
-> - `指针成员`：如果指针成员new了一个对象，那么指针指向的数据肯定是`堆`（指针本身跟随类成员）
-> - `static 成员变量`：static成员变量属于类，其存放位置在`.bss段`（初始化为0的静态变量）或`.data段`（已初始化的静态变量）
-
-
-
 ## 介绍c++一下三大特性
 
 ### 简要回答
@@ -1447,100 +1289,6 @@ const int a = 10;   // const定义常量，编译器知道 a 是 int 类型
 
 
 
-### new 和 malloc的区别
-
-| 对比项                  | `new / delete`                                    | `malloc / free`            |
-| ----------------------- | ------------------------------------------------- | -------------------------- |
-| 分配失败的处理          | 失败时会抛出 **`std::bad_alloc`** 异常            | 失败时返回 **`NULL`**      |
-| 是否需要指定大小        | **不需要**，由编译器根据类型自动计算              | **需要手动指定字节大小**   |
-| 是否可以重载            | `operator new` / `operator delete` **可以被重载** | **不能重载**               |
-| 是否调用构造 / 析构函数 | 会调用 **构造函数和析构函数**                     | **不会调用构造和析构函数** |
-| 所属                    | **C++ 运算符**                                    | **C/C++ 标准库函数**       |
-| 内存分配位置            | 从 **自由存储区（free store）** 分配              | 从 **堆（heap）** 分配     |
-
-> [!IMPORTANT]
->
-> `自由存储区` 与 `堆`
->
-> - 自由存储区**（C++语言级别的概念）**
->   - 是一个C++标准所命名的**抽象概念**，<span style="color:red">表示通过new和delete运算符进行动态内存分配和释放的区域。</span>
-> - 堆**（C语言、操作系统级别的概念）**
->   - 堆是操作系统维护的一块动态分配的内存。在**C语言标准**中`malloc / free`就是直接在`堆`上操作的。
->   - `new / delete`很多**编译器**的底层实现都是通过`malloc / free`，所以就导致使用`new / delete`时，对象是创建在`堆`上
-
-- `new / delete` 的使用示例
-
-  - 基本类型
-
-    ```c++
-    int* p = new int;   // 分配一个int
-    *p = 10;
-    
-    delete p;           // 释放
-    ```
-
-  - 初始化
-
-    ```c++
-    int* p = new int(20);
-    
-    delete p;
-    ```
-
-  - 数组
-
-    ```c++
-    int* arr = new int[5];
-    
-    delete[] arr;   // 注意必须使用 delete[]
-    ```
-
-  - 类对象
-
-    ```c++
-    Test* t = new Test;
-    
-    delete t;
-    ```
-
-    - `new` 会调用 **构造函数**（无参构造、有参构造）
-    - `delete` 会调用 **析构函数**
-
-- `malloc / free` 的使用示例
-
-  - 基本类型
-
-    ```c++
-    int* p = (int*)malloc(sizeof(int));
-    
-    *p = 10;
-    
-    free(p);
-    ```
-
-  - 数组
-
-    ```c++
-    int* arr = (int*)malloc(sizeof(int) * 5);
-    
-    arr[0] = 1;
-    
-    free(arr);
-    ```
-
-  - 类对象**（C++不推荐！）**
-
-    ```c++
-    Test* t = (Test*)malloc(sizeof(Test));
-    
-    free(t);
-    ```
-
-    - `malloc`不会调用 **构造函数**
-    - `free`不会调用 **析构函数**
-
-
-
 ### constexpr 和 const的区别
 
 > `constexpr` 只能定义`编译期常量`
@@ -1557,7 +1305,7 @@ const int a = 10;   // const定义常量，编译器知道 a 是 int 类型
 
 - **const 示例**：
 
-  - **定义`运行期常量`**（
+  - **定义`运行期常量`**
 
     `const` 只是表示 **不能修改的变量**，但它的值在 **`运行期`确定**。
 
@@ -3635,7 +3383,12 @@ char* cp = reinterpret_cast<char*>(p);	// 使用char*来看这块内存
 
 ## 虚函数怎么实现的？
 
-> 虚函数通过“**虚函数表**”（vtable）实现，编译器为**含有虚函数的类**生成一个**虚函数表**（vtable），**类对象**中包含一个**虚指针**（vptr）指向该表。
+> [!NOTE]
+>
+> `虚函数`通过“**虚函数表**”（vtable）实现
+>
+> - 编译器为**含有虚函数的类**生成一个**虚函数表**（vtable）
+> - **类对象**中包含一个**虚指针**（vptr）指向该表。
 >
 > 通过**虚函数表**实现**运行时的动态绑定**，从而**支持多态**。
 
@@ -3678,6 +3431,1013 @@ char* cp = reinterpret_cast<char*>(p);	// 使用char*来看这块内存
 
 
 
+## 虚函数表是什么
+
+> `虚函数表(VTable)`是C++实现 **运行时多态性** 的核心机制，
+>
+> - 它是一个**存储类虚函数地址**的**指针数组（一个数组，里面装的都是指针）**。
+>
+> - **每个包含虚函数的类都有一个虚函数表**，对象通过**隐藏的vptr指针**访问该表来实现**动态绑定**。
+
+`虚函数表`是C++实现`动态多态`的关键数据结构，特点：
+
+- 每个包含虚函数的类都有一个虚函数表
+
+- 虚函数表中 按`声明顺序` 存储该类所有 虚函数的函数指针
+
+  举个例子，假设你有这样一个类：
+
+  ```c++
+  class Base {
+  public:
+      virtual void func1() {}
+      virtual void func2() {}
+  };
+  ```
+
+  在这个类 `Base` 中，虚函数 `func1()` 和 `func2()` 按照它们的**`声明顺序`（注意不是`定义顺序`）**被存储到虚函数表中，即：
+
+  1. `func1()` 的指针会排在虚函数表的第一个位置。
+  2. `func2()` 的指针会排在虚函数表的第二个位置。
+
+- **派生类** 会继承 **基类的虚函数表**，并且如果 **派生类重写了基类的虚函数**，那么派生类会在它自己的虚函数表中，**覆盖掉**基类虚函数表中的相应虚函数指针。
+
+  假设有如下的基类和派生类：
+
+  ```c++
+  class Base {
+  public:
+      virtual void func1() { std::cout << "Base func1" << std::endl; }
+      virtual void func2() { std::cout << "Base func2" << std::endl; }
+  };
+  
+  class Derived : public Base {
+  public:
+      virtual void func1() override { std::cout << "Derived func1" << std::endl; }
+      virtual void func2() override { std::cout << "Derived func2" << std::endl; }
+  };
+  ```
+
+  **虚函数表继承与覆盖**
+
+  1. **继承虚函数表**：派生类会继承基类的虚函数表，也就是说，派生类对象中会有一个虚函数表，其中包含了基类的虚函数指针。
+  2. **覆盖虚函数指针**：当派生类重写（覆盖）基类的虚函数时，派生类会**在它自己的虚函数表（这个虚函数表是从基类继承过来的）中替换掉基类虚函数表中的相应虚函数指针**。
+
+- 每个对象实例包含一个 **隐藏的vptr指针** 指向 **其类的虚函数表**
+
+- 调用虚函数时通过 **vptr间接寻址**，实现`运行时多态`
+
+  ```c++
+  class Base {
+  public:
+      virtual void func() { std::cout << "Base func" << std::endl; }
+  };
+  
+  class Derived : public Base {
+  public:
+      void func() override { std::cout << "Derived func" << std::endl; }  // 这里没有虚函数
+  };
+  ```
+
+  **基类 `func()` 是虚函数**：基类 `Base` 中的 `func()` 是虚函数，这意味着它会通过虚函数表（`vtable`）来支持动态多态性。
+
+  **派生类 `func()` 覆盖了基类的虚函数，但没有声明为虚函数**：这意味着 `Derived` 中的 `func()` 仍然是一个普通函数，并不会被添加到虚函数表（`vtable`）中。
+
+  **`vptr` 和虚函数表的机制**
+
+  - **基类的虚函数表**：`Base` 类的虚函数表中会包含一个指向 `Base::func` 的函数指针，因为 `func()` 是虚函数。
+  - **派生类的虚函数表**：在 `Derived` 类中，`func()` 被覆盖了，但由于它没有声明为虚函数，`Derived` 类并不会为 `func()` 建立新的虚函数表指针，**它依然使用基类的虚函数表**，并且派生类**修改（或覆盖）**父类虚函数表中的`func()`函数指针。
+
+- 虚函数表 **在编译期构造，运行期使用，是实现"一个接口，多种实现"的核心机制**。
+
+
+
+### 面试问题
+
+1. `虚函数`表在内存中的什么位置？
+
+   答：通常位于程序的`只读数据段(.rodata)`，由编译器在编译期生成
+
+2. **`构造函数`中能调用虚函数吗？**会发生什么？
+
+   可以调用，但会`静态绑定`到当前类的实现，因为派生类构造时vptr还未指向派生类的虚函数表
+
+3. 虚函数与模板多态的区别？
+
+   虚函数是`运行时多态`，模板是`编译时多态`；虚函数有运行时开销但更灵活
+
+
+
+## 多重继承的优缺点及菱形继承问题
+
+> `多重继承`：允许 一个类 同时从 多个基类 继承特性和行为。
+>
+> - 优点：
+>   - **接口组合**：可以组合**多个抽象接口，实现更复杂的行为**
+>   - **代码复用**：能够复用多个现有类的功能，减少代码重复
+>   - **更自然的建模**：对某些现实世界关系建模更直观（如两栖动物既继承自动物又继承自水生生物）
+>
+> - 缺点：
+>   - **菱形继承问题**：当继承层次形成菱形结构时，**会导致最派生类包含多个同一基类子对象**
+>   - 对象布局复杂：多重继承的对象内存布局复杂，影响性能和调试
+>
+> `菱形继承`：导致 **派生类的最派生类**（即最底层的派生类）包含多个同一基类子对象，引发`二义性`和`数据冗余`，需要通过`虚继承`解决
+
+`虚继承`：虚继承是一种特殊的继承方式，用于解决**菱形继承问题**。在传统的多重继承中，存在多个派生类从同一个基类继承的情况，而这些基类本身有相同的父类。这就可能导致同一个父类成员被多次继承，造成冲突和冗余，无法保证单一继承链的正确性和一致性。
+
+> [!IMPORTANT]
+>
+> 虚继承的类本身不能实例化
+
+```c++
+// 基类
+class Person {
+public:
+    std::string name;
+    Person(const std::string& n) : name(n) {}
+    virtual void introduce() {
+        std::cout << "我是" << name << std::endl;
+    }
+};
+
+// 使用虚继承解决菱形继承问题
+class VirtualTeacher : virtual public Person {
+public:
+    std::string subject;
+    VirtualTeacher(const std::string& n, const std::string& s)
+        : Person(n), subject(s) {}
+};
+
+class VirtualStudent : virtual public Person {
+public:
+    int grade;
+    VirtualStudent(const std::string& n, int g)
+        : Person(n), grade(g) {}
+};
+
+class VirtualTeachingAssistant : public VirtualTeacher, public VirtualStudent {
+public:
+    VirtualTeachingAssistant(const std::string& n, const std::string& s, int g)
+        : Person(n),  				// 虚基类由最派生类直接初始化
+          VirtualTeacher(n, s),		
+          VirtualStudent(n, g) 
+          {}
+
+    void introduce() override {
+        std::cout << "我是助教" << name << "，教授" << subject
+                  << "，年级" << grade << std::endl;
+    }
+};
+```
+
+具体初始化顺序：
+
+1. `Person(n)`：`Person` 的构造函数首先被调用，用传入的参数 `n` 来初始化 `name`。
+
+2. `VirtualTeacher(n, s)`：接着 `VirtualTeacher` 的构造函数被调用，用传入的参数 `n` 和 `s` 来初始化 `subject`。（VirtualTeacher 中 的 Person构造函数 不会被调用）
+
+3. `VirtualStudent(n, g)`：最后，`VirtualStudent` 的构造函数被调用，用传入的参数 `n` 和 `g` 来初始化 `grade`。（VirtualStudent 中 的 Person构造函数 不会被调用）
+
+
+
+### 面试问题
+
+1. 如何解决多重继承中的名称冲突？ 
+
+   使用`作用域解析运算符(::)`显式指定调用哪个基类的成员。例如，如果类A和类B都有函数func()，派生类C中调用A的func使用A::func()，调用B的func使用B::func()。
+
+2. 虚继承是如何解决菱形继承问题的？ 
+
+   虚继承确保无论虚基类在继承层次中出现多少次，在派生类中都只包含一个共享的虚基类子对象。这是通过虚基类指针和虚基类表来实现的，编译器会安排所有虚继承的类共享同一个基类实例。
+
+3. 多重继承时，析构函数应该怎么写？ 
+
+   派生类的析构函数不需要显式调用基类的析构函数，因为编译器会自动调用基类的析构函数。但是，如果基类的析构函数不是虚函数，那么**通过基类指针删除派生类对象时可能不会调用派生类的析构函数**。因此，通常**将基类的析构函数声明为`虚函数`**。
+
+
+
+## 如何禁止一个类被继承
+
+**使用`final`关键字**
+
+- `final`关键字的原理：final通过**编译器**的`静态检查机制`实现，编译器**在解析继承关系**时，若**发现派生类试图继承final类，会立即终止编译并报错**，无需运行时开销。
+
+- 代码
+
+  ```c++
+  class Base final { /* 类定义 */ };
+  class Derived : public Base { /* 编译错误：Base是final类 */ };
+  ```
+
+
+
+### 面试问题
+
+Q: **final 关键字在`性能上`有什么好处吗？**
+
+A: 有。编译器如果知道 **一个类是final** 的，或者 **一个虚函数是final** 的，它就可以进行`去虚拟化 (Devirtualization)` 优化。
+
+这意味着编译器可以在`编译时`确定调用的是哪个具体函数，从而将**虚函数调用**优化为**普通的直接函数调用**，甚至**内联调用**。
+
+这**消除了间接跳转的开销**，对性能关键代码非常有益。
+
+
+
+## 深拷贝和浅拷贝的区别？
+
+> `双重释放`：在释放同一块内存两次，通常会导致未定义的行为（当释放一个指针后，我们会设这个指针为`nullptr`，这样在之后再次尝试释放时，由于指针已经指向 `nullptr`，**程序不会尝试再次释放内存**）
+>
+> `悬垂指针`：一个指针指向的内存位置已经被释放或不再有效，但指针本身仍然存在并指向那个地址。
+
+| **维度**          | **浅拷贝 (Shallow Copy)**                                    | **深拷贝 (Deep Copy)**                                       |
+| ----------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| **复制深度**      | 仅复制对象的**第一层成员**                                   | `递归复制`对象的所有层级及其引用内容                         |
+| **值类型成员**    | 直接复制具体数值                                             | 直接复制具体数值                                             |
+| **指针/引用成员** | **仅复制地址**（新旧对象指向同一块内存）                     | **分配新内存**并复制内容（指向独立空间）                     |
+| **独立性**        | 修改引用对象会影响另一个对象（相互耦合）                     | 对象完全独立，互不影响                                       |
+| **实现方式**      | 编译器默认生成的拷贝构造函数/赋值运算符                      | 必须手动编写拷贝构造函数和赋值运算符                         |
+| **风险与开销**    | **风险高**：易引发`双重释放`、`悬垂指针`                     | **开销大**：涉及内存分配与大量数据搬运                       |
+| **典型场景**      | 1. 成员全是**基本数据类型** 或 **POD类型**，无堆内存分配<br />2. 明确需要**共享资源**时<br />3. **性能敏感**且确定不会导致问题的情况 | 1. 对象包含**指针或动态分配**的资源<br />2. **多线程**环境下避免共享状态 |
+
+
+
+### 面试问题
+
+1. 在STL容器中 **存储自定义对象** 时，`拷贝语义`如何影响容器行为？
+
+   STL容器采用`值语义`存储对象，任何插入操作都会触发`拷贝构造`（如push_back或insert）
+
+   > [!NOTE]
+   >
+   > `值语义`：在没有显式使用 `std::move()` 或对象的移动构造函数时，编译器会使用值语义。比如，`push_back()` 默认会使用拷贝构造函数。
+   >
+   > `移动语义`：如果使用 `std::move()`，或者容器（如 `std::vector`）中已经有了合适的移动构造函数，那么编译器会选择移动语义，避免不必要的拷贝。
+
+   若自定义类包含**指针成员**且未实现**深拷贝**，会导致**多个对象共享同一内存**，引发**双重释放问题**。
+
+   例如：
+
+   - vector存储含指针的Person对象时，默认浅拷贝会使容器内指针指向同一地址，析构时重复释放内存而崩溃。
+
+   - 继承场景下，
+
+     向`基类容器（vector<Widget*>）`插入派生类对象会因拷贝丢失派生类特性（`切片问题`）
+
+     要改用 基类指针容器（vector<Widget*>）或 基类智能指针容器（`vector<std::unique_ptr<Widget>>` 或 `vector<std::shared_ptr<Widget>>`）。
+
+     <div style="color: red; text-align: center;">（这是因为 指针 或 智能指针 会指向实际的派生类对象，而不是将对象的内容拷贝到容器中。这样，基类指针会指向派生类对象，从而保留派生类的特性）</div>
+
+     > [!NOTE]
+     >
+     > `切片问题`：拷贝丢失派生类特性
+     >
+     > - 当你把 **派生类对象** 插入到 **存储基类对象的容器（如 `std::vector<Widget>`）** 时，**容器中的元素会被视为基类类型**，因此插入时会**丢失派生类的特性**（如额外的成员或方法）。这就是`切片问题`
+     >
+     > - 例如：假设你有一个 `Button` 对象，它是 `Widget` 的一个派生类。如果你将 `Button` 对象放入 `std::vector<Widget>`，则会发生**对象切片**，只会保留 `Widget` 部分的信息（丢失 `Button` 类中的扩展部分）。这意味着派生类的特性会丢失。
+     >
+     >   ```c++
+     >   // 基类
+     >   class Widget {
+     >   public:
+     >       virtual void display() { std::cout << "Widget\n"; }
+     >   };
+     >             
+     >   class Button : public Widget {
+     >   public:
+     >       void display() override { std::cout << "Button\n"; }
+     >       void specialButtonFunction() { std::cout << "Special Button Function\n"; }
+     >   };
+     >             
+     >   // 派生类
+     >   int main() {
+     >       std::vector<Widget> vec;	// 基类容器
+     >       Button btn;
+     >       vec.push_back(btn);  // 切片问题发生
+     >             
+     >       vec[0].display();  // 输出 "Widget"，而不是 "Button"
+     >       //vec[0].specialButtonFunction();  // 编译错误：Widget 类型没有这个方法
+     >   }
+     >   ```
+     >
+     >   
+
+2. **如何设计一个既能`深拷贝`又能`共享资源`的灵活类？**
+
+   可通过`引用计数`+`写时复制（COW）`实现：默认共享资源（浅拷贝），仅在修改时触发深拷贝。
+
+   - 在 C++ 中，我们可以利用 `std::shared_ptr` 的引用计数机制来轻松实现。
+
+     核心逻辑是：在**读取**时共享内存，只有在**修改**时，才检查引用计数；如果计数大于 1，说明有多个对象共享该资源，此时才执行真正的“深拷贝”。
+
+   - 示例：
+
+     ```c++
+     class CowString {
+     private:
+         std::shared_ptr<std::string> data;
+     
+         // 内部辅助函数：执行“写时复制”检查
+         void detach() {
+             if (data.use_count() > 1) {
+                 std::cout << "[COW] 计数为 " << data.use_count() << "，正在触发深拷贝...\n";
+                 // 创建一个全新的副本
+                 data = std::make_shared<std::string>(*data);
+             }
+         }
+     
+     public:
+         explicit CowString(const std::string& val) 
+             : data(std::make_shared<std::string>(val)) {}
+     
+         // 1. 读操作：直接返回，不触发拷贝
+         void print() const {	// const 函数 承诺这个函数不会修改对象的任何成员变量
+             std::cout << "内容: " << *data << " (地址: " << data.get() << ")\n";
+         }
+     
+         // 2. 写操作：修改前必须先 detach
+         void set(const std::string& newVal) {
+             detach(); 
+             *data = newVal;	// 写时复制
+         }
+     };
+     
+     int main() {
+         CowString s1("Hello COW");
+         CowString s2 = s1;	// s1.data 的引用计数： 2
+     						// s2.data 的引用计数： 2
+     
+     
+         std::cout << "--- 初始状态 (共享) ---" << std::endl;
+         s1.print();
+         s2.print();			// s1.data 与 s2.data 完全相同（地址是一样的）
+     
+         std::cout << "\n--- 修改 s2 (触发 COW) ---" << std::endl;
+         s2.set("Modified World"); 	// s2.data 检查引用计数，发现count>1，所以就创建了一个新的 data
+     								// s1.data 的引用计数： 1
+     								// s2.data 的引用计数： 1（此时s2.data 与 s1.data独立了）
+     
+         std::cout << "\n--- 最终状态 (独立) ---" << std::endl;
+         s1.print(); // s1 保持原样
+         s2.print(); // s2 已拥有独立地址
+     
+         return 0;
+     }
+     ```
+
+
+
+## this指针的原理
+
+- 本质：
+
+  `this`是一个**隐含**的`函数形参`，由编译器**自动添加**到所有**`非静态成员函数`的参数列表**的最前面。
+
+- 存储位置：
+
+  **this指针**本质是一个**函数形参**，因此它和其他**函数参数**一样，存储在`栈区`
+
+  如果我有一个 类对象obj，我通过这个类对象调用函数**obj.func()**时，**对象obj的地址**会作为**实参**传递给**func函数的this形参**。
+
+- 生命周期：
+
+  **this指针的生命周期**与任何**其他函数参数**的**生命周期相同**，即在函数被调用时创建，在**函数返回时销毁**。
+
+- 用途：
+
+  - 解决 **成员变量** 与 **函数参数** **同名**时发生歧义
+
+    ```c++
+    void SetValue(int value_) { // 参数名与成员变量名相同，产生歧义
+        // value_ = value_; 	// 错误！这只是在给参数自己赋值
+        this->value_ = value_; 	// 正确！使用this指针明确指示要赋值给成员变量
+    }
+    ```
+
+  - 在`链式调用`中，在成员函数中返回对象自身的引用（return *this）
+
+    ```c++
+    // 返回对象自身的引用以支持链式调用
+    MyClass& Add(int n) {
+        value_ += n;
+        return *this; // 解引用this指针，返回对象本身
+    }
+    ```
+
+    使用：
+
+    ```c++
+    // 链式调用
+    obj.Add(5).Add(10);
+    ```
+
+
+
+### 知识扩展
+
+- `const成员函数` 中的 this：
+
+  - 在一个被 const修饰的成员函数（如 void func() const;）中，**this指针的类型变为 `const ClassName* const this（this本身是常量指针，不能更改指向的内存；this又是指针常量，所以this指向的对象的成员也不能被修改）`**。
+
+  - 这意味着**不能通过这个this指针来修改对象的数据成员**（除非成员被mutable修饰）。
+
+- `静态成员函数`：
+
+  **静态成员函数**（static member functions）不属于任何一个对象实例，因此它们**没有this指针**，这也是为什么**静态函数不能直接访问类的非静态成员**。
+
+- `继承体系`中的this：
+
+  在继承中，**this指针的类型始终是当前正在执行的成员函数所属类的类型**。
+
+  例如：
+
+  - 在Base类的函数中，this是 Base* const；
+
+  - 在Derived类的函数中，this是 Derived* const。
+
+    这使得多态成为可能。
+
+
+
+### 面试问题
+
+1. this指针可以为nullptr吗？
+
+   答：**可以，但行为是未定义的**，如果你通过一个空指针调用成员函数，如 nullptr->func();，在func函数内部，this就是nullptr。
+
+   ```c++
+   MyClass* c = nullptr;
+   
+   c->func();	// 这时候 func函数内部的this就是nullptr
+   ```
+
+   > [!WARNING]
+   >
+   > 这是十分危险的操作，因为**任何对成员的访问**都会导致`解引用空指针`。
+
+2. this指针和智能指针的关系？
+
+   - this指针是`原生裸指针`，只是一个地址，它不拥有**所指向对象的所有权**，也不管理其**生命周期**
+
+   - 如果需要**从一个对象内部**获取一个`指向自身的 shared_ptr`👇
+
+     使用 `std::enable_shared_from_this` 这个基类。
+
+     > `std::enable_shared_from_this`
+     >
+     > - **作用**：让对象知道：自己已经被某个 `shared_ptr` 管理，并且复用原来的 `control block`
+     > - **原理**：**`enable_shared_from_this` 内部保存的是一个 `weak_ptr`，这个 `weak_ptr` 指向对象本身**，而不是指向 `this` 指针本身。
+     >
+     > ---
+     >
+     > **为什么这个东西是一个基类？**
+     >
+     > - 大致结构：
+     >
+     >   ```c++
+     >   template<class T>
+     >   class enable_shared_from_this {
+     >   private:
+     >       mutable std::weak_ptr<T> weak_this;
+     >   };
+     >   ```
+     >
+     > - 当我们的类继承`enable_shared_from_this`时
+     >
+     >   ```c++
+     >   class A : public std::enable_shared_from_this<A>
+     >   ```
+     >
+     >   A类 继承了 来自 enable_shared_from_this 的 `weak_ptr`
+     >
+     > - **什么时候这个 `weak_ptr` 被设置？**
+     >
+     >   当我们创建：
+     >
+     >   ```c++
+     >   std::shared_ptr<A> p = std::make_shared<A>();
+     >   ```
+     >
+     >   便准库会检测：**A 是否继承 enable_shared_from_this**
+     >
+     >   如果是，就执行：
+     >
+     >   ```c++
+     >   weak_this = p;
+     >   ```
+     >
+     >   所以 `对象内部保存了一个 weak_ptr 指向自己`
+
+     - 例如：
+
+       ```c++
+       class A : public std::enable_shared_from_this<A> {
+       public:
+           std::shared_ptr<A> getSelf() {
+               return shared_from_this();
+           }
+       };
+       ```
+
+       使用：
+
+       ```c++
+       int main() {
+           auto p = std::make_shared<A>();
+       
+           auto p2 = p->getSelf();	// p2 是 shared_ptr
+       }
+       ```
+
+   - **使用场景：`异步回调`**
+
+     ```c++
+     class Session : public std::enable_shared_from_this<Session> {
+     public:
+         void start() {
+             auto self = shared_from_this();	// 2.引用计数：2（与p共享同一个控制块）
+             								// 因为有self的存在，引用计数>=2，保证对象本身在异步任务执行期间不被销毁。
+     
+             // 这里lambda 持有 shared_ptr
+             // 保证对象不会在任务执行前被销毁!!!
+             async_task(
+                 [self] {					// 3.lambda捕获的是 shared_ptr<Session> 的一个拷贝，引用计数：3
+                     self->do_work();
+                 }							// 5.lambda对象被销毁，lambda 内部捕获的 shared_ptr 被释放，引用计数：1
+             );
+         }									// 4.函数start结束，self离开作用域，所以被销毁，引用计数：2（lambda内部的对象仍然存活，所以lambda继续执行）
+     
+         void do_work() {
+             std::cout << "working\n";
+         }
+     };
+     
+     int main(){
+         auto p = std::make_shared<Session>();	// 1.引用计数：1
+     	p->start();
+     }
+     ```
+
+     没有使用`shared_from_this`的情况：
+
+     ```c++
+     class Session {
+     public:
+         void start() {
+             async_task([this] {   			// 2.捕获裸指针，不增加引用计数
+                 do_work();					// 4.lambda 内部仍然持有 this，但是this已经指向被销毁的内存，所以访问 this->do_work()【未定义行为】
+             });
+         }
+     
+         void do_work() {
+             std::cout << "working\n";
+         }
+     };
+     
+     int main() {
+         auto p = std::make_shared<Session>();	// 1.引用计数 = 1
+         p->start();
+         p.reset(); 								// 3.p的shared_ptr被销毁 -> 引用计数：0 -> 对象p被析构
+     }
+     ```
+
+3. 为什么`静态成员函数`没有this指针？
+
+   答：属于类而不属于对象，所以没有this形参
+
+4. *this是什么？
+
+   答：\*this是对this指针进行解引用，得到了**this所指向的那个对象本身**。
+
+   它的类型是`ClassName&（一个引用）`。返回\*this常用于实现`链式调用`。
+
+
+
+# C++内存管理
+
+## C++的内存分布
+
+<img src="./assets/image-20260315191316958.png" alt="image-20260315191316958" style="zoom:33%;" />
+
+C++的内存分为三个模块：
+
+> [!IMPORTANT]
+>
+> `代码段`和`静态数据区的段名`都是以`.`为前缀，这是因为它们是在编译链接阶段就已确定的可执行文件中的具名段。该命名约定起源自汇编器，用于标记这些由构建工具链管理的特殊名称
+
+- **代码段**`.text`（也称为`文本段`）
+
+- **静态数据区**`Static`：进一步细分为：
+
+  - **只读数据段**`.rodata`：存放**已初始化**的**只读常量**
+
+    ```c++
+    const int a = 10;
+    ```
+
+    或
+
+    ```c++
+    const char* s = "hello";	// 可以修改s要指的方向，但是不能修改指针指向的内容
+    s = "world";   // √ 合法
+    s[0] = 'H';    // × 不合法
+    ```
+
+  - **数据段**`.data`：存放**已初始化**的**非零变量**
+
+    ```c++
+    int a = 5;
+    static int b = 10;	// 注意：b是一个静态变量而不是常量
+    ```
+
+  - **BSS段**`.bss`：为所有**未初始化**或**值为零**的**变量**预留空间
+
+    <span style="color:red;">注意：BSS段不存数据，只记录大小。</span>也就是说在对于一个大数组如 **int big_array[100000000];** bss段只会存放该数据占用多少空间（4Byte*100000000）
+
+    BSS会放入：
+
+    未初始化的全局变量**（程序启动时系统会自动初始化为0）**:
+
+    **（注意：未初始化的局部变量 是放在`栈`区的）**
+
+    ```c++
+    int a;
+    int b;
+    ```
+
+    初始化为 0 的变量：
+
+    ```c++
+    int a = 0;
+    static int b = 0;
+    ```
+
+    未初始化的（**全局**or**局部**）静态变量：
+
+    ```c++
+    static int b;	// 未初始化的全局静态变量
+    
+    void func() {
+        static int y;	// 未初始化的局部静态变量
+    }
+    ```
+
+- **动态数据区**`Dynamic`：
+
+  - **栈**`stack`：
+
+    **栈变量**的特点：
+
+    - **编译器自动管理**
+
+      ```c++
+      // 函数调用 → 分配变量a的内存
+      // 函数结束 → 自动释放变量a的内存
+      void func() {
+          int a = 10;   // 变量a在栈上
+      }
+      ```
+
+    - **生命周期**：栈变量离开函数后就不存在了
+
+      ```c++
+      void func() {	// 函数调用 → 创建栈变量a
+          int a = 10;	
+      }				// 函数结束 → 销毁栈变量a
+      ```
+
+    - **空间大小**：较小（几 MB）。那么这就引出了`栈溢出`
+
+      ```c++
+      int big[10000000];   // 栈 → 可能栈溢出
+      ```
+
+    - **分配速度非常快**。因为每个线程都有一个**栈指针**，专门用于管理栈。对栈中的变量进行操作时只需要移动**栈指针**
+
+  - **堆**`heap`：
+
+    **堆变量**的特点：
+
+    - **程序员手动申请和释放。**如果不释放就会造成`内存泄漏`
+
+      在C和C++的体现在：
+
+      C：
+
+      ```c
+      int* p = malloc(sizeof(int));	// 在堆上申请内存
+      free(p);						// 手动释放
+      ```
+
+      C++：
+
+      ```c++
+      int* p = new int(10);  // 在堆上申请内存
+      delete p;              // 手动释放
+      ```
+
+    - **生命周期**：程序员调用`new`手动创建，调用`delete`释放。否则即使函数结束也不会自动销毁。
+
+    - **空间大小**：较大（接近系统内存），**所以堆不会像栈那样发生`溢出`**
+
+      ```c++
+      int* p = new int[10000000];  // 堆 → 可以，不会发生溢出
+      ```
+
+    - **分配速度慢**。因为变量在堆中是分块存储（`操作系统`），每当我们要在堆上创建一个变量，如
+
+      ```c++
+      int* a = new int(10);
+      ```
+
+      系统需要：
+
+      1. 找到一块足够大的空闲内存
+      2. 可能拆分内存块
+      3. 更新内存管理表
+      4. 处理碎片问题
+
+> [!NOTE]
+>
+> 注意：对于类的成员变量，内存分布遵循一个基本规则：<span style="color:red">成员变量跟着对象走</span>
+>
+> - 如果我们new了一个对象，new 出来的对象在`堆`上，那么其成员变量也在`堆`
+> - 如果我们在`栈`上创建了一个对象，那么其成员变量也在`栈`
+>
+> 特例：
+>
+> - `指针成员`：如果指针成员new了一个对象，那么指针指向的数据肯定是`堆`（指针本身跟随类成员）
+> - `static 成员变量`：static成员变量属于类，其存放位置在`.bss段`（初始化为0的静态变量）或`.data段`（已初始化的静态变量）
+
+
+
+## new/delete 和 malloc/free 的区别
+
+| 对比项                  | `new / delete`                                    | `malloc / free`            |
+| ----------------------- | ------------------------------------------------- | -------------------------- |
+| 分配失败的处理          | 失败时会抛出 **`std::bad_alloc`** 异常            | 失败时返回 **`NULL`**      |
+| 是否需要指定大小        | **不需要**，由编译器根据类型自动计算              | **需要手动指定字节大小**   |
+| 是否可以重载            | `operator new` / `operator delete` **可以被重载** | **不能重载**               |
+| 是否调用构造 / 析构函数 | 会调用 **构造函数和析构函数**                     | **不会调用构造和析构函数** |
+| 所属                    | **C++ 运算符**                                    | **C/C++ 标准库函数**       |
+| 内存分配位置            | 从 **自由存储区（free store）** 分配              | 从 **堆（heap）** 分配     |
+
+> [!IMPORTANT]
+>
+> `自由存储区` 与 `堆`
+>
+> - 自由存储区**（C++语言级别的概念）**
+>   - 是一个C++标准所命名的**抽象概念**，<span style="color:red">表示通过new和delete运算符进行动态内存分配和释放的区域。</span>
+> - 堆**（C语言、操作系统级别的概念）**
+>   - 堆是操作系统维护的一块动态分配的内存。在**C语言标准**中`malloc / free`就是直接在`堆`上操作的。
+>   - `new / delete`很多**编译器**的底层实现都是通过`malloc / free`，所以就导致使用`new / delete`时，对象是创建在`堆`上
+
+- `new / delete` 的使用示例
+
+  - 基本类型
+
+    ```c++
+    int* p = new int;   // 分配一个int
+    *p = 10;
+    
+    delete p;           // 释放
+    ```
+
+  - 初始化
+
+    ```c++
+    int* p = new int(20);
+    
+    delete p;
+    ```
+
+  - 数组
+
+    ```c++
+    int* arr = new int[5];
+    
+    delete[] arr;   // 注意必须使用 delete[]
+    ```
+
+  - 类对象
+
+    ```c++
+    Test* t = new Test;
+    
+    delete t;
+    ```
+
+    - `new` 会调用 **构造函数**（无参构造、有参构造）
+    - `delete` 会调用 **析构函数**
+
+- `malloc / free` 的使用示例
+
+  - 基本类型
+
+    ```c++
+    int* p = (int*)malloc(sizeof(int));
+    
+    *p = 10;
+    
+    free(p);
+    ```
+
+  - 数组
+
+    ```c++
+    int* arr = (int*)malloc(sizeof(int) * 5);
+    
+    arr[0] = 1;
+    
+    free(arr);
+    ```
+
+  - 类对象**（C++不推荐！）**
+
+    ```c++
+    Test* t = (Test*)malloc(sizeof(Test));
+    
+    free(t);
+    ```
+
+    - `malloc`不会调用 **构造函数**
+    - `free`不会调用 **析构函数**
+
+
+
+## placement new 的作用
+
+> `placement new`：C++中一种特殊的 new 表达式。允许在**已分配的内存上**构造对象
+>
+> 它**不分配内存**，只负责**调用对象的构造函数**来初始化**指定的**内存位置，这用于**需要精确控制对象内存布局和生命周期**的场景，如自定义内存池、高性能计算和避免内存碎片
+
+### new 与 placement new 的区别
+
+1. `new`
+
+   标准 new 操作符做了两件事：
+
+   - **分配内存**：调用 operator new 函数**分配足够大小**的内存。
+
+   - **构造对象**：在分配的内存上调用对象的构造函数。
+
+2. `Placement new`
+
+   Placement new 只做 new 的第二件事，即：
+
+   - **构造对象**：它**假设内存已经**由其他方式**分配好**了，**只负责在这块预先分配好的内存上调用构造函数**。
+
+
+
+### 工作原理
+
+- **Placement new 的语法**
+
+  ```c++
+  new (ptr) Type (initializer);
+  ```
+
+  其中：
+
+  - **ptr**：一个指向已分配内存的指针，指向的内存大小至少是sizeof(Type)
+
+    > [!IMPORTANT]
+    >
+    > placement new 要求传入的内存必须满足类型 `Type` 的 `内存对齐`要求
+
+  - **Type**：要构造的类型
+  - **initializer**：传递给**构造函数**的参数
+
+- **底层实现**
+
+  底层有一个专门的 **operator new 重载**来支持它：
+
+  ```c++
+  // 这个函数 直接返回 ptr，不做任何内存分配
+  void* operator new(std::size_t count, void* ptr) noexcept;
+  ```
+
+
+
+### 与`显式析构函数调用`配对使用
+
+> [!NOTE]
+>
+> 对象的内存不是通过标准 new 分配的，因此也**不能使用标准 delete 来释放**
+
+- 原因：标准 delete 会尝试调用析构函数并释放内存，但**这里的内存并非来自堆分配器**，释放它会导致未定义行为。
+
+- 正确的做法是：
+
+  - **显式调用析构函数：`obj->~Type();`**
+
+  - 以**与分配方式相匹配的方法来释放内存**：
+
+    - 内存 **在栈上分配** 的，它会自动回收；
+
+    - 内存 **在堆上分配** 的，要手动释放内存
+
+      ```c++
+      // 从 堆 分配 内存
+      void* mem = malloc(sizeof(A));
+      
+      // 构造对象（placement new）
+      A* p = new (mem) A;
+      
+      // 手动析构
+      p->~A();
+      
+      // 释放内存
+      free(mem);
+      ```
+
+    - 内存来自 **内存池**，返还给内存池。
+
+      ```c++
+      // 从 内存池 分配 内存
+      void* mem = pool.allocate(sizeof(A));
+      
+      // 构造
+      A* p = new (mem) A;
+      
+      // 析构
+      p->~A();
+      
+      // 归还内存（不是 free，而是回池）
+      pool.deallocate(mem);
+      ```
+
+
+
+### 代码示例
+
+```c++
+class MyClass {
+public:
+    int value;
+
+    MyClass(int v) : value(v) {
+        std::cout << "Constructor called. Value: " << value << " at address: " << this << std::endl;
+    }
+
+    ~MyClass() {
+        std::cout << "Destructor called. Value: " << value << " at address: " << this << std::endl;
+    }
+};
+
+int main() {
+    // 1. 预先分配内存（这里在栈上分配，也可以是来自内存池的原始内存）
+    // 分配足以容纳 MyClass 对象的原始内存（对齐问题在简单示例中忽略）
+    alignas(MyClass) char buffer[sizeof(MyClass)];
+
+    // 2. 使用 placement new 在 buffer 上构造 MyClass 对象
+    MyClass* obj = new (buffer) MyClass(42); // 注意：new (buffer) 不是 new(buffer)
+    // 现在 buffer 的内存已被初始化，obj 指向一个有效的 MyClass 对象
+
+    // 4. 必须显式调用析构函数来结束对象的生命周期
+    obj->~MyClass();
+    // 对象生命周期结束，但 buffer 所占的内存本身（栈空间）会在 main 函数结束时自动释放
+
+    return 0;
+}
+```
+
+
+
+### 面试问题
+
+1. 使用 placement new 时需要注意什么？
+   - **内存对齐**：确保预先分配的内存地址满足该类型的`内存对齐`要求（alignof(Type)），否则可能导致性能下降或硬件异常。
+   - **内存大小**：确保分配的内存至少有 sizeof(Type) 那么大。
+   - **显式析构**：必须**手动调用析构函数**，否则会导致`资源泄漏`（如内存泄漏、文件句柄未关闭等）。
+
+2. 为什么不能直接用 memcpy 来初始化对象？
+
+   - memcpy **只是按字节拷贝，它不会调用对象的构造函数**。
+
+   - 对于有虚函数、虚基类或需要复杂初始化逻辑（如打开文件、分配资源）的类，memcpy 无法正确创建对象。
+
+   - Placement new 会正确初始化所有成员并建立虚函数表等机制。
+
+3. 如果使用 placement new 在**堆内存上**，如何**安全地释放**？
+
+   > 在堆内存分配也可以使用 `malloc` 和 `free` 关键字
+
+   ```c++
+   // 从堆上分配了原始内存
+   char* heap_mem = new char[sizeof(MyClass)];
+   
+   // 用 placement new 构造对象
+   MyClass* obj = new (heap_mem) MyClass;
+   
+   // 显式析构
+   obj->~MyClass();
+   
+   // 释放原始内存。这里用的是 delete[]，因为原始内存是用 new[] 分配的
+   delete[] heap_mem
+   ```
+
+
+
 # C++ STL
 
 ## STL容器了解哪些
@@ -3688,11 +4448,23 @@ char* cp = reinterpret_cast<char*>(p);	// 使用char*来看这块内存
 
 C++ STL 中主要有三类容器：
 
-- **顺序容器**（Sequence Containers）：如 vector, list, deque, array, forward_list
+- **顺序容器**（Sequence Containers）：
 
-- **有序关联容器**（Associative Containers）：如 set, map, multiset, multimap
+  - 顺序容器存储元素的顺序就是元素插入的顺序，也就是说容器中元素的排列有先后关系，访问时可以按位置（下标或迭代器）顺序访问。
 
-- **无序关联容器**（Unordered Containers）哈希容器：如 unordered_map, unordered_set, unordered_multimap, unordered_multiset
+  - 如 vector, list, deque, array, forward_list
+
+- **有序关联容器**（Associative Containers）：
+
+  - 内部会**自动按键值排序**，并提供按`键`查找的高效方法。
+
+  - 如 set, map, multiset, multimap
+
+- **无序关联容器**（Unordered Containers）哈希容器：
+
+  - 不保证元素的顺序，而是通过哈希表实现查找操作，重在**快速访问**，而不是顺序。
+  - 如 unordered_map, unordered_set, unordered_multimap, unordered_multiset
+
 
 此外，STL 还包括配套的**迭代器、算法、仿函数、适配器**等组件。
 
@@ -3701,26 +4473,35 @@ C++ STL 中主要有三类容器：
 STL容器可分为三大类：
 
 - **序列容器：维护元素的线性序列**
-  - vector：动态数组，支持快速随机访问
+  - `vector`：动态数组，支持**随机访问**，**末尾插入/删除快**，中间插入/删除慢。
   
-  - deque：双端队列，两端高效插入/删除
+  - `deque`：双端队列，**两端高效插入/删除**，支持**随机访问**。
   
-  - list：双向链表，任意位置高效插入/删除
+  - `list`：双向链表，**中间插入/删除快**，但不支持随机访问。
   
-  - forward_list：单向链表，更节省空间
+  - `forward_list`：单向链表，只能从前向后遍历，空间开销比 `list` 小。
   
-  - array：固定大小数组，更安全的原生数组替代
+  - `array`（C++11 起）：固定大小数组，元素顺序固定。
   
 - **有序关联容器：基于`键值对`的有序存储**
-  - set/multiset：有序唯一/非唯一键集合
+  - `set`：不重复的元素集合，自动排序。（在set中，元素=键）
   
-  - map/multimap：有序键值对集合，键唯一/非唯一
+  - `multiset`：允许重复元素，自动排序。
+  
+  - `map`：键值对容器（key → value），键唯一且自动排序。
+  
+  - `multimap`：允许键重复，自动排序。
   
 - **无序关联容器：基于`哈希表`的存储**
 
-  - unordered_set/unordered_multiset
+  - `unordered_set`：不重复元素集合，通过哈希表快速查找。
 
-  - unordered_map/unordered_multimap
+  - `unordered_multiset`：允许重复元素。
+  
+  - `unordered_map`：键值对容器，键唯一，通过哈希表查找。
+  
+  - `unordered_multimap`：允许键重复，通过哈希表查找。
+  
 
 每种容器在时间复杂度、内存布局和适用场景上有所不同。
 
@@ -3753,6 +4534,764 @@ STL的容器的特点如下
   | `unordered_map`      | 无序键值对       |
   | `unordered_multiset` | 无序可重复集合   |
   | `unordered_multimap` | 无序可重复键值对 |
+
+
+
+## STL中allocator的作用
+
+> `Allocator`：是STL中**负责内存管理的组件**
+>
+> - <span style="color:red">它封装了<b>内存分配和释放</b>的细节，实现了<b>数据结构(即容器)与内存管理</b>的解耦。</span>
+> - 通过`模板参数`**允许自定义内存分配策略**，**满足特殊的内存需求**（如内存池、共享内存等）。
+>
+> 
+>
+> STL 容器（比如 `vector`, `list`, `map`）在内部存储元素时，需要动态分配内存。
+>
+> - C++ 容器允许用户指定 **分配器（Allocator）**，默认是 `std::allocator<T>`。
+> - `分配器` 负责管理内存的申请和释放。
+
+- **核心职责**：
+
+  - **内存分配**：`allocate()` 分配原始内存
+  - **内存释放**：`deallocate()` 释放已分配内存
+  - **对象构造**：`construct()` 在已分配内存上构造对象
+  - **对象析构**：`destroy()` 析构对象但不释放内存
+
+  > [!IMPORTANT]
+  >
+  > 在`C++20`中，allocator的API全部更改了
+  >
+  > > C++20 使用 `allocator_traits` 是为了统一 allocator 接口、兼容现代 C++ 特性、简化容器实现、支持自定义 allocator 扩展。
+  >
+  > | **操作**     | **旧版方法 (C++17 前)**   | **现代推荐方法 (C++20+)**                    |
+  > | ------------ | ------------------------- | -------------------------------------------- |
+  > | **内存分配** | `alloc.allocate(n)`       | `allocator_traits::allocate(alloc, n)`       |
+  > | **构造对象** | `alloc.construct(p, val)` | `allocator_traits::construct(alloc, p, val)` |
+  > | **析构对象** | `alloc.destroy(p)`        | `allocator_traits::destroy(alloc, p)`        |
+  > | **释放内存** | `alloc.deallocate(p, n)`  | `allocator_traits::deallocate(alloc, p, n)`  |
+
+- **设计理念**：
+
+  - 分离关注点：**容器关注`数据结构`**，**allocator关注`内存管理`**
+
+  - 策略模式：**通过`模板参数`**注入不同的**内存管理策略**
+
+  - 类型安全：通过 `rebind机制` 支持**容器内部数据结构**的分配
+
+    - 语法：
+
+      ```c++
+      template <typename U>
+      struct allocator<T>::rebind {
+          typedef allocator<U> other;
+      };
+      ```
+
+      其中：
+
+      - `T` 是原本 allocator 的类型。
+
+      - `U` 是你希望 allocator 分配的新类型。
+
+      - `rebind` 提供一个 `other` 类型，就是一个可以分配 `U` 的 allocator。
+
+    - 示例：
+
+      ```c++
+      std::allocator<int> alloc;        // 用于分配 int 的 allocator
+      std::allocator<int>::rebind<double>::other alloc_double; // 生成分配 double 的 allocator
+      ```
+
+- 代码示例：
+
+  - 基本使用示例
+
+    ```c++
+    void basic_allocator_usage() {
+        // 实例化一个 默认分配器对象 ，它封装了底层内存的申请（allocate）和释放（deallocate）
+        std::allocator<int> alloc;
+        // 定义 分配器特性类（Traits） 的别名。它为不同的分配器提供统一的接口。
+        using traits = std::allocator_traits<std::allocator<int>>;
+    
+        // 1.分配
+        int* ptr = traits::allocate(alloc,1);
+    
+        // 2.在分配的内存上构造对象（使用Traits）
+        for(int i = 0; i < 5; ++i) {
+            traits::construct(alloc,ptr + i, i * 10); // 构造对象：0, 10, 20, 30, 40
+        }
+    
+        // 3.使用对象
+        for(int i = 0; i < 5; ++i) {
+            std::cout << ptr[i] << " "; // 输出：0 10 20 30 40
+        }
+        std::cout << std::endl;
+    
+        // 4.析构对象（但不释放内存）
+        for(int i = 0; i < 5; ++i) {
+            traits::destroy(alloc, ptr + i);
+        }
+    
+        // 5.释放内存
+        traits::deallocate(alloc, ptr, 1);
+    }
+    ```
+
+  - 自定义使用示例
+
+    ```c++
+    // 一个简单的内存池分配器（其实就是 malloc/free 的包装）
+    // 模板参数 T 表示这个 allocator 要分配的对象类型
+    template<typename T>
+    class SimplePoolAllocator {
+    public:
+        // value_type 是 allocator 必须提供的类型别名
+        // 作用：告诉 STL 容器：这个 allocator 是用来分配什么类型的对象
+        using value_type = T;
+    
+        // 默认构造函数
+        SimplePoolAllocator() = default;
+    
+        // 跨类型构造函数（allocator 的 rebind 机制基础。）
+        // 允许  SimplePoolAllocator<int> 转换为 implePoolAllocator<Node>
+        template<typename U>
+        SimplePoolAllocator(const SimplePoolAllocator<U>&) {}
+    
+        // 分配内存（但不构造对象）
+        // 注意：这里只是申请原始内存，但没有调用构造函数
+        T* allocate(std::size_t n)
+        {
+            std::cout << "【内存分配】正在申请 " << n << " 个对象，每个对象大小为 " << sizeof(T) << " 字节" << std::endl;
+            
+            // 使用 malloc 申请内存
+            if (auto p = static_cast<T*>( std::malloc(n * sizeof(T))))
+            {
+                return p;
+            }
+    
+            // 如果分配失败，必须抛出异常
+            throw std::bad_alloc();
+        }
+    
+        // 释放内存
+        // 注意：这里只是释放内存，不会调用析构函数
+        void deallocate(T* p, std::size_t n)
+        {
+            std::cout<< "【内存释放】正在释放 "<< n<< " 个对象的内存"<< std::endl;
+    
+            std::free(p);
+        }
+    };
+    ```
+
+    - 使用这个`自定义内存池分配器`
+
+      ```c++
+      void manual_allocator_demo() {
+          // 实例化一个 自定义分配器对象
+          SimplePoolAllocator<int> alloc;
+          // 定义 分配器特性类（Traits） 的别名。它为不同的分配器提供统一的接口。
+          using Traits = std::allocator_traits<SimplePoolAllocator<int>>;
+      
+          // 1.分配
+          int* p = Traits::allocate(alloc, 3);
+      
+          // 2.构造
+          Traits::construct(alloc, p, 10);
+          Traits::construct(alloc, p + 1, 20);
+          Traits::construct(alloc, p + 2, 30);
+      
+          // 3.使用对象
+          for (int i = 0; i < 3; ++i){
+                std::cout << p[i] << std::endl;      
+          }
+          std::cout << std::endl;
+      
+          // 4.析构对象（但不释放内存）
+          for (int i = 0; i < 3; ++i)
+              Traits::destroy(alloc, p + i);
+      
+          // 5.释放内存
+          Traits::deallocate(alloc, p, 3);
+      }
+      ```
+
+    - 在 `vector` 中使用：
+
+      ```c++
+      void custom_allocator_demo() {
+      
+          std::vector<int, SimplePoolAllocator<int>> vec;
+      
+          for (int i = 0; i < 5; ++i)
+          {
+              vec.push_back(i);
+              std::cout<< "当前vector的size: "<< vec.size()
+                  	 <<"，当前vector的capacity: "<< vec.capacity()<< std::endl;
+          }
+      
+      }
+      ```
+
+      输出：
+
+      ```bash
+      【内存分配】正在申请 1 个对象，每个对象大小为 4 字节	# 初始化
+      当前vector的size: 1，当前vector的capacity: 1
+      【内存分配】正在申请 2 个对象，每个对象大小为 4 字节	# 扩容(*2)
+      【内存释放】正在释放 1 个对象的内存
+      当前vector的size: 2，当前vector的capacity: 2
+      【内存分配】正在申请 4 个对象，每个对象大小为 4 字节	# 扩容(*2)
+      【内存释放】正在释放 2 个对象的内存
+      当前vector的size: 3，当前vector的capacity: 4	# 没有到容量上限，不需要扩容
+      当前vector的size: 4，当前vector的capacity: 4
+      【内存分配】正在申请 8 个对象，每个对象大小为 4 字节	# 扩容(*2)
+      【内存释放】正在释放 4 个对象的内存
+      当前vector的size: 5，当前vector的capacity: 8
+      【内存释放】正在释放 8 个对象的内存						# 函数退出，内存释放
+      ```
+
+      
+
+
+### 面试问题
+
+1. "什么情况下应该使用`自定义allocator`？"
+
+   A:需要内存池优化性能时，使用**特殊内存区域（共享内存、GPU内存）**;需要内存使用监控和调试时，实现特定内存布局需求时
+
+2. "自定义allocator需要注意哪些**陷阱**？"
+
+   A:保证异常安全,正确处理对齐要求,实现正确的propagate_on_container_xxx特性,必要的时候**保证线程安全性**
+
+
+
+## STL中迭代器失效的场景
+
+> `迭代器失效`：**当容器结构发生变化**时，**之前获取的迭代器指向变得无效**的情况。
+>
+> 主要发生在**插入、删除操作后**，具体失效规则取决于容器类型和操作位置。
+>
+> **失效后**继续使用这些迭代器**会导致未定义行为**。
+
+- 失效的根本原因：
+
+  - `内存重新分配`
+
+    - `reallocation`：重新申请一块更大的内存，并把原有元素搬过去。导致迭代器指向原来的内存已经被释放
+
+      对于 `vector / string`：当 `size == capacity` 且**继续插入元素**时，就会发生 reallocation
+
+      对于 `deque` ：因为没有单一的连续内存，所以不会发生`reallocation`
+
+      对于其他的顺序容器也不会
+
+  - `元素移动`：对象仍然在，但是位置改变了
+
+    - `move`：移动对象（使用移动构造函数），例如：
+
+      ```c++
+      std::vector<std::string> v;
+      
+      v.insert(v.begin(), "A");
+      ```
+
+      内部：
+
+      ```bash
+      原来:
+      [ B ][ C ][ D ]
+      
+      插入 A:
+      [ A ][ B ][ C ][ D ]	# 原本迭代器指向B，插入A后，B被移动到新地址，原本的迭代器仍指向旧地址，所以 迭代器失效
+      ```
+
+      实现：
+
+      ```bash
+      D move 到 新位置
+      C move 到 新位置
+      B move 到 新位置
+      ```
+
+    - `shift`：向前 / 向后平移元素，例如：
+
+      ```c++
+      vector.erase(pos);
+      ```
+
+      内部：
+
+      ```bash
+      原本：
+      [ A ][ B ][ C ][ D ]	
+      
+      erase B 后，变成：
+      [ A ][ C ][ D ]		# 原本迭代器指向B，B被销毁后，原本的迭代器指向不包含有效对象的内存，所以 迭代器失效
+      ```
+
+      实现：
+
+      ```
+      C shift 到 B 的位置
+      D shift 到 C 的位置
+      ```
+
+  - `结构重排`
+
+    - `rehash`：**哈希表重建**。重新分配 bucket 数组，并把所有元素重新计算 hash 后放进去。
+
+      - **size**：容器里实际存储的元素个数
+      - **bucket_count**：哈希表中 bucket（桶）的数量
+      - **load_factor**：负载因子。表示平均每个 bucket 里有多少个元素
+      - **max_load_factor**： 最大负载因子。允许的最大 `load_factor`。（人为设置的，这是为了满足寻找时的`时间复杂度为O(1)`）
+
+      这三者的关系：
+
+      ```c++
+      load_factor = size / bucket_count
+      ```
+
+      结构：
+
+      ```bash
+      # 有3个桶，bucket_count = 3
+      # 一共有3个元素（A，B，C），size = 3
+      # 计算得到 load_factor = 3/3 = 1
+      old buckets:
+      [0] -> A -> B	
+      [1]
+      [2] -> C
+      
+      # 有4个桶，bucket_count = 4
+      # 一共有3个元素（A，B，C），size = 3
+      # 计算得到 load_factor = 3/4 = 0.75
+      new buckets:
+      [0]
+      [1] -> A		
+      [2]
+      [3] -> B -> C
+      ```
+
+      什么时候发生`rehash`？
+
+      👉<span style="color:red">核心规则：当 load_factor > max_load_factor 时，就会发生rehash</span>
+
+    - `tree rebalance`：树重新平衡。通过`旋转`调整树的结构，使其保持平衡。用于基于`红黑树`的容器。
+
+      - `插入节点`时，为了保持树的结构，可能会 tree rebalance。
+
+        但是 迭代器 指向的node的地址不会改变，所以迭代器不会失效
+
+      - `删除节点`时，为了保持树的结构，可能会 tree rebalance。
+
+        如果 迭代器 指向了被删除的node，那么节点析构后，迭代器指向的对象不存在了，所以失效
+
+  - `元素被删除`（iterator 指向对象被销毁）
+
+- 按容器类型分类：
+
+  - `序列容器`
+
+    - **vector/string**：
+
+      **插入**可能引起 **内存重新分配**，导致所有迭代器失效；
+
+      **删除**使删除点及后续迭代器失效
+
+    - **deque**：
+
+      **首尾插入**安全，**中间插入**使所有迭代器失效（发生map重排）；
+
+      **首尾删除**安全，**中间删除**使所有迭代器失效（发生map重排）
+
+    - **list/forward_list**：
+
+      **插入不失效**（因为节点是独立分配的，插入不会移动元素）
+
+      只有**被删除元素**的迭代器失效
+
+  - `关联容器`
+
+    - **set/map**：
+
+      **插入**不失效（因为**红黑树节点地址**不会改变，即使发生了`tree rebalance`，也只是改变指针关系，没有移动节点）
+
+      只有**被删除元素**的迭代器失效
+
+    - **unordered_**：
+
+      - **插入**时，只有触发了 `rehash`，迭代器才会失效
+
+      - **删除**时，只有被删除元素的迭代器失效
+
+
+
+### 面试问题
+
+1. 如何在多线程环境中处理迭代器失效？"
+
+   使用**互斥锁**保护容器操作;
+
+   避免在 **遍历容器过程** 中 **修改容器**;
+
+   考虑使用`线程安全容器（在多个线程并发访问（读 / 写）时，能够保证内部状态一致性，而不需要用户额外加锁。例如 Intel TBB, Microsoft 并发容器, Boost）`
+
+2. "调试迭代器失效问题有哪些技巧？"
+
+   使用调试版本的STL
+
+   比如`#define _GLIBCXX_DEBUG`，它会检查迭代器有效性，抛出异常
+
+
+
+## c++的map和unordered_map有什么区别和实现原理
+
+> `map`：基于**红黑树**实现的**有序**关联容器，元素**按 key 升序排列**，查找、插入、删除复杂度**为 O(logN)。**
+>
+> `unordered_map`：基于**哈希表**实现的**无序**关联容器，元素**无序存储**，查找、插入、删除的**平均复杂度为 O(1)，最坏 O(n)**。
+
+| 特性                   | `map`                        | `unordered_map`                        |
+| ---------------------- | ---------------------------- | -------------------------------------- |
+| 底层结构               | **红黑树**（平衡二叉搜索树） | **哈希表**（通常是开放地址或链式哈希） |
+| 键值顺序               | 自动排序（升序）             | 无序                                   |
+| 时间复杂度             | **O(logN)** 查找、插入、删除 | **O(1) 平均**，O(n) 最坏               |
+| 是否支持自**定义顺序** | **支持**（自定义比较器）     | **不支持**（但**可自定义哈希函数**）   |
+| 内存使用               | **较紧凑**                   | **较大**（因哈希表可能有空槽）         |
+
+- 适用场景
+
+  `map`: 当**需要排序遍历所有键值对**时，用map容器，但是此时键值对不支持哈希
+
+  `unordered_map`：当某一个场景下，**只关心快速查找、插入性能**时，使用unordered_map，此时有很多元素频繁查找。
+
+
+
+### 红黑树
+
+- `二叉搜索树`：
+
+  - **概念**：一种特殊的二叉树，要满足以下性质：
+
+    对于任意一个节点：
+    左子树 所有节点值 < 根节点值
+    右子树 所有节点值 > 根节点值
+
+  - **缺点**：可能退化为**链表**，如：
+
+    按顺序插入： 1 2 3 4 5
+
+    那么这个二叉搜索树会变成：
+
+    ```
+    1
+     \
+      2
+       \
+        3
+         \
+          4
+           \
+            5
+    ```
+
+- `平衡二叉树（AVL）`：
+
+  - **优点**：AVL树的查找、插入、删除在平均和最坏情况下都是`O(logN)`
+
+  - **缺点**：AVL树在插入或删除节点后，AVL树的平衡状态被破坏，就不再是一棵二叉树（二叉树必须 左右子树 高度之差<=1）。为了让它重新维持在一个平衡状态，就需要对其进行旋转处理, 所以创建一颗平衡二叉树的成本其实不小。
+
+- `红黑树`：
+  - **概念**：红黑树是一种`自平衡的二叉搜索树`，效率很高
+  - **优点**：查找、增加、删除等操作都是`O(logN)`
+
+#### 为什么需要红黑树？
+
+- 对于`二叉搜索树`
+
+  - 如果插入的数据是随机的，那么它接近`平衡二叉树`，平衡的二叉树，它的操作效率（查询，插入，删除）效率较高，时间复杂度是`O(logN)`
+
+  - 但是会出现一种**极端情况**：
+
+    **插入的数据是有序的（递增或者递减）**，那么所有的节点都会在根节点的右侧或左侧，此时，二叉搜索树就变为了一个链表，它的操作效率就降低了，时间复杂度为`O(N)`
+
+  - 所以**二叉搜索树**的时间复杂度介于`O(logN)`与`O(N)`
+
+- 对于`红黑树`
+  - 是**具备了某些特性**的`二叉搜索树`，能解决非平衡树问题
+  - 红黑树是一种`接近平衡的二叉树`（说它是接近平衡因为它并没有像AVL树的平衡因子的概念，它只是靠着满足红黑节点的5条性质来维持一种接近平衡的结构，进而提升整体的性能，并没有严格的卡定某个平衡因子来维持绝对平衡）
+
+
+
+#### 红黑树的特性
+
+- 红黑树的一些概念：
+
+  - parent：父节点
+
+  - sibling：兄弟节点
+
+  - uncle：叔父节点（ parent 的兄弟节点）
+
+  - grand：祖父节点（ parent 的父节点）
+
+- 红黑树的性质：
+
+  1. 节点是<span style="color:red"><b>红色</b></span>或**黑色**
+  2. `根` 是**黑色**
+  3. `叶子节点`都是**黑色**，这里的叶子节点指的是**最底层的空节点**（外部节点），即下图中的那些**null节点**
+  4. <span style="color:red"><b>红色</b></span>节点的 **子节点** 都是**黑色**
+     - <span style="color:red"><b>红色</b></span>节点的 **父节点** 都是**黑色**
+     - **从 根节点 到 叶子节点**的所有路径上不能有 2 个连续的<span style="color:red"><b>红色</b></span>节点
+
+  5. **从任一节点到叶子节点** 的**所有路径**都包含相同数目的**黑色**节点
+
+  > 口诀：
+  >
+  > - `左根右`：左子树<=根节点<=右子树
+  > - `根叶黑`：根节点和叶子节点都是黑色
+  > - `不红红`：不存在两个相邻的红色节点
+  > - `黑路同`：**从任一节点到叶子节点** 的**所有路径**都包含相同数目的**黑色**节点
+
+  ![img](./assets/5f90bd60ae3a399dceb7f9d4031f1303.png)
+
+- 根据红黑树的性质，我们来判断一下下面这课树是不是红黑树：
+
+  ![img](./assets/e4d1a2c570c111ab54bf9c1e50ae1dc7.png)
+
+  满足第1-4条红黑树性质，但是关键在于第5条性质。因为我们说`红黑树`的叶子节点其实是`NULL节点`，所以红黑树的叶子节点是这样的：（我们看第一条和第二条就不符合性质5了）
+
+  ![img](./assets/3b9b9575ae889320f8433770d5816728.png)
+
+
+
+### 哈希表
+
+#### 哈希表的若干术语
+
+1. **散列方法（杂凑法）**
+   - 选取某个函数，依该函数按关键字计算元素的存储位置，并按此存放
+   - `查找`时，由同一个函数对给定值k计算地址，将k与地址单元中元素关键码进行比对，确定查找是否成功
+
+2. **散列函数（杂凑函数）**
+
+   - 散列方法中使用的转换函数
+   - 如：`H(key)=key`
+
+3. **散列表（杂凑表）**
+
+   - 按散列方法构造的表
+
+   - **散列长度**：散列表的长度
+
+   - 如：散列函数为`H(key)=k`时，构建的散列表如图
+
+     ![image-20260329181546045](./assets/image-20260329181546045.png)
+
+4. **冲突**
+
+   - 不同的**关键码**映射到同一个**散列地址**，即 **key1!=key2**，但**H(key1) = H(key2)**
+
+   - 例如：
+
+     有6个元素的关键码分别为：（25, 21, 39, 9, 23, 11）
+
+     - 选取关键码与元素位置间的函数为`H(k) = k mod 7`
+
+     - 地址编号从0-6
+
+     - 通过散列函数对6个元素建立散列表：
+
+       <img src="./assets/image-20260329181740718.png" alt="image-20260329181740718" style="zoom: 33%;" />
+
+5. **同义词**
+
+   - 具有 **相同函数值** 的 **多个关键字**
+
+   - 例如：
+
+     关键码为：（25, 21, 39, 9, 23, 11）
+
+     散列函数为：`H(k) = k mod 7`
+
+     得到了散列表如图：（其中 **23与9是同义词**，**39、25与11是同义词**）
+
+     <img src="./assets/image-20260329182057715.png" alt="image-20260329182057715" style="zoom: 33%;" />
+
+#### 散列函数的构造方法
+
+> [!NOTE]
+>
+> 在散列查找法当中，`冲突`是不可能避免的，只能尽可能减少
+
+##### 直接定址法
+
+$$
+Hash(key) = a*key + b \\ a、b为常数
+$$
+
+- **优点**：以关键码key的某个线性函数值为散列地址，不会产生冲突
+- **缺点**：要占用`连续地址空间`，空间效率低
+
+<img src="./assets/image-20260329182306765.png" alt="image-20260329182306765" style="zoom:33%;" />
+
+##### 除留余数法
+
+$$
+Hash(key) = key\; mod\; p \\p是一个整数
+$$
+
+- **关键**：如何选取合适的`p`？
+
+- **技巧**：设 **表长为m**，取 **p<=m** 且为 **质数（除了1和它本身以外不再有其他因数的自然数）**
+
+  <img src="./assets/image-20260329182717343.png" alt="image-20260329182717343" style="zoom:33%;" />
+
+#### 处理冲突的方法
+
+##### 开放定址法（开地址法）
+
+`基本思想`：有冲突时就去寻找 **下一个** 空的散列地址，只要散列表足够大，空的散列地址总能找到，并将数据元素存入。 
+
+例如：`除留余数法`$H_i=(Hash(key)+d_i)\; mod\; m \\ d_i为增量序列$
+
+常用方法： 
+
+1. `线性探测法`
+   $$
+   H_i=(Hash(key)+d_i)~mod~m \\其中1\leqslant i<m
+   $$
+   其中：
+
+   - $m$：散列表长度
+
+   - $Hash(key)$：散列函数，这里设散列函数为：$Hash(key) = key\; mod\; m$
+
+   - $d_i$：增量序列，取值为$1,2,3,...,m-1$
+
+     （一旦冲突，就找下一个地址，直到找到空地址存入）
+
+   例：`关键码`集为{47, 7, 29, 11, 16, 92, 22, 8, 3}，`散列长度`为$m=11$；`散列函数`为Hash(key) = key mod 11，拟用线性探测法解决冲突
+
+   - 平均查找长度ASL = (1+2+1+1+1+4+1+2+2)/9=1.67
+
+     <img src="./assets/wps1.jpg" alt="img" style="zoom: 50%;" />
+
+2. `二次探测法`
+   $$
+   H_i=(Hash(key)+d_i)~mod~m \\其中1\leqslant i<m
+   $$
+   其中：
+
+   - $Hash(key)$：散列函数，这里设散列函数为：$Hash(key) = key\; mod\; 11$
+
+   - $m$：散列表长度
+   - $d_i$：增量序列，取值为$1^2,-1^2,2^2,-2^2,...,q^2$
+
+   ![image-20260329184140921](./assets/image-20260329184140921.png)
+
+3. `伪随机探测法`
+   $$
+   H_i=(Hash(key)+d_i)~mod~m \\其中1\leqslant i<m
+   $$
+   其中：
+
+   - $m$：散列表长度
+   - $Hash(key)$：散列函数，这里设散列函数为：$Hash(key) = key\; mod\; m$
+   - $d_i$：<span style="color:red">伪随机数（即没有规律）</span>
+
+
+
+##### 链地址法（拉链法）
+
+`基本思想`：相同散列地址的记录链成一单链表。 
+
+`具体实现`：m个散列地址就设m个单链表，然后用一个数组将m个单链表的表头指针存储起来，形成一个动态的结构
+
+![img](./assets/wps3.jpg) 
+
+链地址法 建立 **散列表** 步骤
+
+- Setp1：
+  - 取数据元素的关键字key，根据`散列函数`计算其散列函数值（要存放的地址）。 
+  - 若该地址对应的链表为空，则将该元素**插入此链表**； 
+  - 否则执行Setp2
+- Step2：
+  - 根据选择的**冲突处理方法（即链地址法）**，计算关键字key的下一个存储地址。
+  - 若该地址对应的链表不为空，则利用**链表的前插法或后插法**将该元素插入此链表。 
+
+
+
+### 知识扩展
+
+- **多线程**下的性能差异
+
+  - `unordered_map` 插入查找快，但**线程安全性差，需加锁**或使用 **concurrent_unordered_map**（TBB）
+
+  - `map` **插入较慢，但访问结构清晰，适合在多线程并发读的场景下做共享**（读锁+写锁）
+
+  总之在多线程环境下，map 的结构更适合读多写少的场景，配合 **shared_mutex** 可以实现并发读。
+
+  而 unordered_map 虽然查找快，但并不适合直接并发写操作，除非我们通过分桶加锁，或者使用像 TBB 提供的 concurrent_unordered_map 这样的专业并发容器
+
+
+
+### 面试问题
+
+1. unordered_map 发生`哈希冲突`会怎么处理？
+
+   当 unordered_map 发生哈希冲突时，会将**多个哈希值相同的元素**存入**同一个`哈希桶`**中，通常通过**`链式地址法`或`开放寻址法`**来解决；
+
+   C++ STL 中一般采用**链式地址法（链表）**方式，即发生冲突的元素会插入到该桶对应链表的末尾，查找时需要遍历该链表，冲**突多时会降低查找性能**。
+
+2. 为什么 unordered_map 最坏情况是 O(n)？
+
+   因为 **unordered_map 底层是`哈希表`结构**，理论上**查找和插入都是 O(1)**
+
+   **但在最坏情况下，所有键的哈希值都一样**（哈希冲突极端严重），所有元素都被插入到同一个桶中，退化成了链表结构
+
+   此时查找、插入、删除都变成了**线性查找**，时间复杂度退化为 O(n)。
+
+3. `map` 和 `unordered_map` 的内存占用对比？
+
+   **`map` 由于基于`红黑树`**实现，**每个节点需要存储指针**（父节点、左右子节点）和**颜色位**，结构更紧凑且稳定；
+
+   `unordered_map` 基于`哈希表`实现，需要额外存储**哈希桶数组（包含大量空位）**、**链表指针**等结构，为了降低冲突还要**预留扩容空间**
+
+   因此在元素量相同时，**unordered_map 的内存占用通常比 map 更高**，但也换来了更快的查找效率（平均 O(1)）。
+
+4. 哈希表的负载因子是啥？扩容机制如何？
+
+   哈希表的**负载因子**是**元素个数**（N）与**桶个数**（B）之比，**公式为**：α = N / B，表示哈希表的“**拥挤程度**”；
+
+   当负载因子**超过某个阈值**（例如 0.75），就会**触发`扩容机制`**，即**重新分配更大的桶数组**并**对所有元素重新哈希**（rehash），以减少冲突、保持插入和查找的效率（但是因为桶以链表的方式存储，所以不会整体移动）；
+
+   但**扩容过程代价较大，会导致性能瞬时下降**。
+
+
+
+## map deque list 的实现原理
+
+- Map实现原理
+
+  1. `unordered_map`：
+
+     基于**哈希表**（数组+链表/红黑树）
+
+     **初始容量**和**负载因子**决定扩容时机
+
+     解决哈希冲突：**链表法**（链表长度>8转红黑树）
+
+     **非线程安全**，迭代快速失败(fail-fast)
+
+  2. `map`：
+
+     **基于红黑树**（自平衡二叉搜索树）
+
+     **保持键的有序性**（自然顺序或Comparator）
+
+     插入、删除、查找均为O(log n)
 
 
 
@@ -4059,6 +5598,8 @@ std::vector 的 push_back 和 emplace_back 都用于在向量的末尾添加元�
 
 - vector：使用**连续内存**分配，可以利用缓存的优势，提高访问速度。这主要基于计算机系统中缓存的工作原理和局部性原理，局部性原理是如果某个数据被访问，那么不久之后它很可能再次被访问，它相邻的数据也很可能很快被访问。`std::vector`的连续内存布局天然符合空间局部性。当程序访问一个元素时，相邻元素有很大概率也会被访问（例如遍历数组），因此缓存会一次性加载一整个缓存行到高速缓存中，后续访问同一缓存行内的数据时，直接命中高速缓存，速度非常快。
 - list：节点**分散在堆内存**各处，访问下一个元素需跳转指针（而且可能跨越不同内存页），每次访问几乎都会导致缓存未命中，要重新访问主存，速度就慢。
+
+
 
 
 
